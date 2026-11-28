@@ -1,0 +1,24 @@
+{
+  "mode": "sync",
+  "default_rclone_flags": [
+    "--fast-list",
+    "--transfers=4",
+    "--checkers=8",
+    "--stats-one-line",
+    "--stats=30s"
+  ],
+  "folders": [
+    {
+      "name": "Documents",
+      "drive_path": "gdrive:Documents",
+      "s3_path": "s3:my-backup-bucket/Documents",
+      "enabled": true
+    },
+    {
+      "name": "Photos",
+      "drive_path": "gdrive:Photos",
+      "s3_path": "s3:my-backup-bucket/Photos",
+      "enabled": true
+    }
+  ]
+}

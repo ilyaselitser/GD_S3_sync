@@ -1,0 +1,16 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+
+# Rclone and credentials
+rclone.conf
+*.log
+logs/
+
+# IDE / OS
+.DS_Store
+.idea/
+.vscode/
