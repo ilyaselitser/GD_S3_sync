@@ -9,15 +9,15 @@
   ],
   "folders": [
     {
-      "name": "Documents",
-      "drive_path": "gdrive:Documents",
-      "s3_path": "s3:my-backup-bucket/Documents",
+      "name": "Educational_materials",
+      "drive_path": "myGD:/Books/Educational_materials/",
+      "s3_path": "s3-books-uploader:iss-books/Educational_materials/",
       "enabled": true
     },
     {
-      "name": "Photos",
-      "drive_path": "gdrive:Photos",
-      "s3_path": "s3:my-backup-bucket/Photos",
+      "name": "Photos_Ilya_BigDisk",
+      "drive_path": "myGD:/Photos/Илюша_BigDisk/",
+      "s3_path": "s3-photos-uploader:oi-photos/Ilya_Jr/",
       "enabled": true
     }
   ]

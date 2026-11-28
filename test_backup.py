@@ -149,7 +149,63 @@ class TestBackupScript(unittest.TestCase):
             if os.path.exists(cfg_path):
                 os.unlink(cfg_path)
 
+    def test_load_dotenv(self):
+        with tempfile.NamedTemporaryFile("w+", delete=False) as tmp:
+            tmp.write("# Test comment\n")
+            tmp.write("TEST_KEY_ONE=value1\n")
+            tmp.write("TEST_KEY_TWO='value with spaces'\n")
+            tmp.write("TEST_KEY_THREE=\"quoted_value\"\n")
+            tmp.flush()
+            env_file = Path(tmp.name)
+
+        try:
+            # Ensure keys don't exist
+            for k in ["TEST_KEY_ONE", "TEST_KEY_TWO", "TEST_KEY_THREE"]:
+                os.environ.pop(k, None)
+
+            backup.load_dotenv(env_file)
+            self.assertEqual(os.environ.get("TEST_KEY_ONE"), "value1")
+            self.assertEqual(os.environ.get("TEST_KEY_TWO"), "value with spaces")
+            self.assertEqual(os.environ.get("TEST_KEY_THREE"), "quoted_value")
+        finally:
+            if env_file.exists():
+                os.unlink(env_file)
+            for k in ["TEST_KEY_ONE", "TEST_KEY_TWO", "TEST_KEY_THREE"]:
+                os.environ.pop(k, None)
+
+    @patch("backup.send_email_report")
+    @patch("backup.run_command")
+    def test_unicode_folder_paths(self, mock_run, mock_email):
+        mock_proc = (0, '{"count": 5, "bytes": 1024}', "")
+        mock_run.return_value = mock_proc
+        mock_email.return_value = (True, "Sent")
+
+        test_config = {
+            "mode": "sync",
+            "folders": [
+                {
+                    "name": "Photos_Илюша",
+                    "drive_path": "myGD:/Photos/Илюша_BigDisk/",
+                    "s3_path": "s3-photos-uploader:oi-photos/Ilya_Jr/",
+                    "enabled": True,
+                }
+            ],
+        }
+        with tempfile.NamedTemporaryFile("w+", delete=False) as tmp_cfg:
+            json.dump(test_config, tmp_cfg)
+            tmp_cfg.flush()
+            cfg_path = tmp_cfg.name
+
+        try:
+            with patch("sys.argv", ["backup.py", "--config", cfg_path, "--dry-run"]):
+                exit_code = backup.main()
+                self.assertEqual(exit_code, 0)
+        finally:
+            if os.path.exists(cfg_path):
+                os.unlink(cfg_path)
+
 
 if __name__ == "__main__":
     unittest.main()
+
 

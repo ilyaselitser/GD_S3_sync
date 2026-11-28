@@ -1,142 +1,96 @@
-# Automated Google Drive to S3 Backup with GitHub Actions
+# Automated Google Drive to S3 Backup (Laptop & GitHub Actions)
 
-This repository provides an automated, scheduled cloud backup system that syncs Google Drive folders to Amazon S3 folders daily using `rclone` and GitHub Actions.
-
-After each backup, it automatically sends a detailed status report to your email with:
-- The number of files and total size in each Google Drive folder **before and after** backup.
-- The number of files and total size in each Amazon S3 folder **before and after** backup (with net file count difference).
-- Backup outcome (Success / Warning / Failure), execution duration, and full logs of any warnings or errors encountered.
-
----
-
-## Architecture & How It Works
-
-```
-GitHub Actions (Scheduled Daily Cron)
-        │
-        ├── 1. Install & configure rclone using secret RCLONE_CONFIG
-        ├── 2. Query pre-backup file stats on Drive & S3 (rclone size)
-        ├── 3. Execute rclone sync for each configured folder pair
-        ├── 4. Query post-backup file stats on Drive & S3
-        ├── 5. Parse logs for errors, warnings, and transfers
-        └── 6. Send styled HTML + text report via SMTP
-```
+Automated backup system that synchronizes Google Drive folders to Amazon S3 folders with:
+- Pre- and post-backup file counts and sizes for every folder.
+- Calculation of net transferred files and changes.
+- Automated error and warning logging.
+- Delivery of styled HTML and plain-text backup summary reports to your email.
 
 ---
 
-## Setup Instructions
+## Your Configured Folders (`config.json`)
 
-### Step 1: Create a Private GitHub Repository
-1. Go to [GitHub New Repository](https://github.com/new).
-2. Choose **Private** (to keep your backup configs and folder names private).
-3. Clone or push this repository to GitHub:
+| Folder Name | Google Drive Source | Amazon S3 Destination |
+| :--- | :--- | :--- |
+| **Educational_materials** | `myGD:/Books/Educational_materials/` | `s3-books-uploader:iss-books/Educational_materials/` |
+| **Photos_Ilya_BigDisk** | `myGD:/Photos/Илюша_BigDisk/` | `s3-photos-uploader:oi-photos/Ilya_Jr/` |
+
+---
+
+## Option 1: Running on Your Laptop
+
+### 1. Setup Email Credentials (`.env`)
+Copy `.env.example` to `.env`:
+```bash
+cp .env.example .env
+```
+Edit `.env` with your email and SMTP password:
+```env
+SMTP_SERVER=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USERNAME=your-email@gmail.com
+SMTP_PASSWORD=your-16-char-app-password
+REPORT_EMAIL_TO=your-email@gmail.com
+```
+*(If using Gmail, generate a 16-character [Google App Password](https://myaccount.google.com/apppasswords).)*
+
+### 2. Run Manually
+
+**Simulate backup first (Dry Run):**
+```bash
+./run_backup.sh --dry-run
+```
+
+**Execute real backup:**
+```bash
+./run_backup.sh
+```
+
+### 3. Schedule Daily Automatic Backup on Your Laptop (`cron`)
+Open your crontab:
+```bash
+crontab -e
+```
+Add a line to run the backup every day (e.g., at 10:00 AM):
+```cron
+0 10 * * * /home/iss/Projects/GD_S3_sync/run_backup.sh >> /home/iss/Projects/GD_S3_sync/cron_backup.log 2>&1
+```
+
+---
+
+## Option 2: Running Automatically via GitHub Actions (Cloud)
+
+If you don't want to keep your laptop running, you can push this repo to a private GitHub repository:
+
+1. **Push to GitHub:**
    ```bash
-   git init
-   git add .
-   git commit -m "Initial commit for Google Drive to S3 backup"
-   git branch -M main
    git remote add origin https://github.com/<your-username>/<your-repo-name>.git
    git push -u origin main
    ```
+2. **Add GitHub Secrets** (under **Settings** > **Secrets and variables** > **Actions**):
+   - `RCLONE_CONFIG`: Contents of `~/.config/rclone/rclone.conf`
+   - `SMTP_SERVER`: `smtp.gmail.com`
+   - `SMTP_PORT`: `587`
+   - `SMTP_USERNAME`: `your-email@gmail.com`
+   - `SMTP_PASSWORD`: Your App Password
+   - `REPORT_EMAIL_TO`: `your-email@gmail.com`
 
 ---
 
-### Step 2: Configure Folder Mappings (`config.json`)
-Edit `config.json` in this repository to list the folders you want to sync:
+## How It Replaces Manual Commands
 
-```json
-{
-  "mode": "sync",
-  "default_rclone_flags": [
-    "--fast-list",
-    "--transfers=4",
-    "--checkers=8",
-    "--stats-one-line",
-    "--stats=30s"
-  ],
-  "folders": [
-    {
-      "name": "Documents",
-      "drive_path": "gdrive:Documents",
-      "s3_path": "s3:my-backup-bucket/Documents",
-      "enabled": true
-    },
-    {
-      "name": "Photos",
-      "drive_path": "gdrive:Photos",
-      "s3_path": "s3:my-backup-bucket/Photos",
-      "enabled": true
-    }
-  ]
-}
-```
-
-*Note: Replace `gdrive` and `s3` with whatever remote names you configured in your `rclone.conf`.*
-
----
-
-### Step 3: Get Your `rclone.conf` from Your Laptop
-On your laptop (where rclone is already configured and working with Google Drive and S3), find your configuration file:
-
+Instead of running these commands by hand:
 ```bash
-rclone config file
-```
-This prints the path to your config file (typically `~/.config/rclone/rclone.conf` on Linux/macOS or `%APPDATA%/rclone/rclone.conf` on Windows).
+# Manual counting
+rclone ls myGD:/Books/Educational_materials/ | wc -l
+aws s3 ls iss-books/Educational_materials --recursive --summarize | grep "Total Objects:"
 
-Copy the entire content of that file.
-
----
-
-### Step 4: Add GitHub Secrets
-In your GitHub repository:
-1. Navigate to **Settings** > **Secrets and variables** > **Actions**.
-2. Click **New repository secret** and add the following:
-
-| Secret Name | Description | Example Value |
-| :--- | :--- | :--- |
-| `RCLONE_CONFIG` | Full contents of your `rclone.conf` file | *(paste file contents)* |
-| `SMTP_SERVER` | SMTP host for email delivery | `smtp.gmail.com` |
-| `SMTP_PORT` | SMTP port | `587` (or `465` for SSL) |
-| `SMTP_USERNAME` | Your email address or SMTP username | `your-email@gmail.com` |
-| `SMTP_PASSWORD` | App password (not your normal password) | `abcd efgh ijkl mnop` |
-| `REPORT_EMAIL_TO` | Email address(es) to receive the report | `your-email@gmail.com` |
-| `REPORT_EMAIL_FROM` | *(Optional)* Sender display address | `your-email@gmail.com` |
-| `SMTP_USE_SSL` | *(Optional)* Use SSL (set `true` for port 465) | `false` |
-
-> [!TIP]
-> **Using Gmail:** Generate a 16-character **App Password** by visiting [Google Account App Passwords](https://myaccount.google.com/apppasswords) (requires 2-Step Verification). Use this App Password as `SMTP_PASSWORD`.
-
----
-
-### Step 5: Prevent Google Drive Token Expiry
-If you set up Google Drive in `rclone` using your own Google Cloud Client ID:
-* Open [Google Cloud Console](https://console.cloud.google.com/) -> **APIs & Services** -> **OAuth consent screen**.
-* Make sure the **Publishing status** is set to **In production** (not "Testing").
-* *Why?* Apps in "Testing" have refresh tokens that expire after **7 days**, which would stop automated backups. Setting it to "In production" ensures the refresh token lasts indefinitely.
-
----
-
-### Step 6: Test Manually (On-Demand Run)
-1. In your GitHub repository, click on the **Actions** tab.
-2. Select **Daily Google Drive to S3 Backup** from the left sidebar.
-3. Click **Run workflow**:
-   - Check **Dry Run** first if you want to test without actually transferring files.
-   - Click the green **Run workflow** button.
-4. Watch the step-by-step progress and check your email inbox for the backup report!
-
----
-
-## Adjusting the Daily Schedule
-By default, the workflow runs every day at `02:00 UTC`. To change the schedule, edit the cron expression in [`.github/workflows/backup.yml`](.github/workflows/backup.yml):
-
-```yaml
-on:
-  schedule:
-    - cron: '0 4 * * *' # Example: 04:00 UTC
+# Manual sync
+rclone sync myGD:/Books/Educational_materials/ s3-books-uploader:iss-books/Educational_materials/
 ```
 
----
-
-## Troubleshooting & Logs
-- If a backup fails, the email report will contain the error details.
-- Full rclone log files are also uploaded as workflow artifacts on GitHub Actions. You can download and inspect them under the **Summary** tab of each workflow run (retained for 14 days).
+`backup.py` automates the entire process:
+1. Runs `rclone size --json` before and after sync on both Drive and S3 (much faster than `rclone ls | wc -l`).
+2. Syncs the folders while streaming logs.
+3. Automatically computes file differences.
+4. Generates a summary table and sends the email report.
