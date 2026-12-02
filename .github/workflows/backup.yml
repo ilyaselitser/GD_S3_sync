@@ -4,6 +4,7 @@ on:
   schedule:
     # Runs everyday at 02:00 UTC (change as needed)
     - cron: '17 2 * * *'
+    - cron: '0 18 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
