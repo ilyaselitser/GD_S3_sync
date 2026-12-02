@@ -2,9 +2,8 @@ name: Daily Google Drive to S3 Backup
 
 on:
   schedule:
-    # Runs everyday at 02:00 UTC (change as needed)
-    - cron: '17 2 * * *'
-    - cron: '20 18 * * *'
+    # Runs everyday at 13:11 UTC (change as needed)
+    - cron: '11 13 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
